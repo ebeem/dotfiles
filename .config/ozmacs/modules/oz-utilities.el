@@ -403,38 +403,6 @@ Relies on `xdg-mime`, `gio`, and `gtk-launch`."
   :config
   (setq show-font-pangram "the quick brown fox jumps over the lazy dog"))
 
-(use-package logos
-  :ensure t
-  :defer t
-  :commands (logos-focus-mode logos-narrow-dwim logos-forward-page-dwim logos-backward-page-dwim)
-  :config
-  ;; If you want to use outlines instead of page breaks (the ^L):
-  (setq logos-outlines-are-pages t)
-
-  ;; This is the default value for the outlines:
-  (setq logos-outline-regexp-alist
-		`((emacs-lisp-mode . "^;;;+ ")
-		  (org-mode . "^\\*+ +")
-		  (markdown-mode . "^\\#+ +")))
-
-  ;; These apply when `logos-focus-mode' is enabled.  Their value is
-  ;; buffer-local.
-  (setq-default logos-hide-cursor nil
-				logos-hide-mode-line t
-				logos-hide-header-line t
-				logos-hide-buffer-boundaries t
-				logos-hide-fringe t
-				logos-variable-pitch nil
-				logos-buffer-read-only nil
-				logos-scroll-lock nil
-				logos-olivetti t)
-
-  (let ((map global-map))
-	(define-key map [remap narrow-to-region] #'logos-narrow-dwim)
-	(define-key map [remap forward-page] #'logos-forward-page-dwim)
-	(define-key map [remap backward-page] #'logos-backward-page-dwim)
-	(define-key map (kbd "<f9>") #'logos-focus-mode)))
-
 (use-package multiple-cursors
   :ensure t
   :custom (mc/list-file (expand-file-name ".cache/.mc-lists.el" user-emacs-directory))
