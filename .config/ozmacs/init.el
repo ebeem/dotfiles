@@ -34,3 +34,4 @@
 
 ;; (profiler-stop)
 
+(put 'upcase-region 'disabled nil)

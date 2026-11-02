@@ -5,6 +5,21 @@
   (which-key-add-key-based-replacements "C-c n" "Note")
   :hook (org-mode . org-indent-mode)
   :config
+  (setq org-plantuml-exec-mode 'plantuml)
+  (org-babel-do-load-languages
+   'org-babel-load-languages
+   '((plantuml . t)
+	 (graph-easy . t)))
+
+  (defvar org-babel-default-header-args:graph-easy
+    '((:results . "output verbatim")
+      (:exports . "results")))
+  (defun org-babel-execute:graph-easy (body params)
+    "Execute a block of graph-easy code with org-babel."
+    (let ((as (or (cdr (assq :as params)) "boxart")))
+      (org-babel-eval (format "graph-easy --as=%s" (shell-quote-argument as)) body)))
+  (add-to-list 'org-src-lang-modes '("graph-easy" . graph-easy))
+
   (defun eb/org-insert-image ()
 	"Prompt for a file and insert it as an Org image link at point."
 	(interactive)

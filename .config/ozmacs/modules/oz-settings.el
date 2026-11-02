@@ -48,7 +48,9 @@ Intended for `after-make-frame-functions'."
 			  resize-mini-windows nil
 			  ispell-program-name "aspell"
 			  ispell-extra-args '("--sug-mode=ultra" "--lang=en")
-			  confirm-kill-emacs 'yes-or-no-p)
+			  confirm-kill-emacs 'yes-or-no-p
+			  shell-file-name (or (executable-find "sh") "/bin/sh")
+			  epa-pinentry-mode 'loopback)
 ;; completion configuration (completion-styles overridden by orderless in oz-completion)
 (setq-default completion-auto-select t ;; Show completion on first call
 			  completion-auto-help 'visible ;; Display *Completions* upon first request

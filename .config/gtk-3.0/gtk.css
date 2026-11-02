@@ -1,0 +1,39 @@
+window decoration,
+window decoration-overlay,
+window.csd,
+decoration {
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+}
+
+headerbar,
+.titlebar {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+headerbar.default-decoration,
+.titlebar.default-decoration {
+    min-height: 0;
+    margin-top: -100px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: transparent;
+    box-shadow: none;
+    opacity: 0;
+}
+
+headerbar.default-decoration button.titlebutton,
+.titlebar.default-decoration button.titlebutton {
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+}

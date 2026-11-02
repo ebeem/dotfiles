@@ -66,6 +66,8 @@
                `((csharp-mode csharp-ts-mode)
                  . ,(append '("csharp-ls")
                             (eglot-csharp-ls-select-solution))))
+  (add-to-list 'eglot-server-programs
+               '((zig-ts-mode) . ("zls")))
   (add-to-list 'display-buffer-alist
              '("\\*compilation\\*"
                (display-buffer-no-window)))
@@ -134,6 +136,13 @@
   :mode ("\\.rs\\'" . rust-ts-mode)
   :hook (rust-ts-mode . eglot-ensure))
 
+(use-package zig-ts-mode
+  :ensure t
+  :mode ("\\.zig\\'" . zig-ts-mode)
+  :hook ((zig-ts-mode . eglot-ensure))
+  :custom
+  (zig-ts-indent-offset 4))
+
 (use-package csv-mode
   :ensure t
   :mode ("\\.csv\\'" . csv-mode))
@@ -192,11 +201,11 @@
   :ensure nil
   :mode ("\\.md\\'" "\\.mdx\\'" "\\.markdown\\'"))
 
-(use-package mini-logview
-  :ensure nil
+(use-package logview
+  :ensure t
   :defer t
-  :mode ("\\.log\\'" . mini-logview-mode)
-  :commands (mini-logview-mode))
+  :mode ("\\.log\\'" . logview-mode)
+  :commands (logview-mode))
 
 (use-package scheme
   :ensure nil
@@ -247,14 +256,14 @@
       (set-marker orig-point nil)))
 
   (defun eb/append-defs-to-export (&optional beg end exclude-private)
-	"Extract definitions in the region between BEG and END and append them to #:export.
+    "Extract top-level definitions in the region between BEG and END and append them to #:export.
 When EXCLUDE-PRIVATE is non-nil (or with prefix arg if interactive), ignore names starting with '%'."
-	(interactive
-	 (let ((bounds (if (use-region-p)
+    (interactive
+     (let ((bounds (if (use-region-p)
                        (cons (region-beginning) (region-end))
-					 (cons (line-beginning-position) (line-end-position)))))
+                     (cons (line-beginning-position) (line-end-position)))))
        (list (car bounds) (cdr bounds) current-prefix-arg)))
-	(let* ((beg (or beg (if (use-region-p) (region-beginning) (line-beginning-position))))
+    (let* ((beg (or beg (if (use-region-p) (region-beginning) (line-beginning-position))))
            (end (or end (if (use-region-p) (region-end) (line-end-position))))
            (name-alist nil)
            (names nil)
@@ -262,91 +271,96 @@ When EXCLUDE-PRIVATE is non-nil (or with prefix arg if interactive), ignore name
 
       (cl-flet ((add-name (pos sym-name)
                   (when (and sym-name
-							 (not (and exclude-private (string-prefix-p "%" sym-name))))
-					(push (cons pos sym-name) name-alist))))
+                             (not (and exclude-private (string-prefix-p "%" sym-name))))
+                    (push (cons pos sym-name) name-alist)))
+                (top-level-p (open-paren-pos)
+                  (let ((ppss (save-excursion (syntax-ppss open-paren-pos))))
+                    (and (not (nth 8 ppss))      ; not in string or comment
+                         (zerop (nth 0 ppss)))))) ; paren depth is 0 (top-level)
 
-		;; standard definitions
-		(save-excursion
+        ;; standard definitions
+        (save-excursion
           (goto-char beg)
           (while (re-search-forward def-regex end t)
-			(unless (nth 8 (syntax-ppss)) 
-              (let ((keyword (match-string-no-properties 1)) 
-					(name (match-string-no-properties 2))    
-					(pos (match-beginning 2)))
-				(unless (or (string= keyword "define-module")
-							(string-match-p "^<[^>]+>$" name))
+            (when (top-level-p (match-beginning 0))
+              (let ((keyword (match-string-no-properties 1))
+                    (name (match-string-no-properties 2))
+                    (pos (match-beginning 2)))
+                (unless (or (string= keyword "define-module")
+                            (string-match-p "^<[^>]+>$" name))
                   (add-name pos name))))))
 
-		;; define-record-type definitions
-		(save-excursion
+        ;; define-record-type definitions
+        (save-excursion
           (goto-char beg)
           (while (re-search-forward "(define-record-type\\_>" end t)
-			(save-excursion
-              (goto-char (match-beginning 0))
-              (let ((pos (point)))
-				(condition-case nil
-					(let* ((form (read (current-buffer)))
-                           (is-record (and (listp form) (eq (car form) 'define-record-type)))
-                           (constructor (and is-record (nth 2 form)))
-                           (predicate (and is-record (nth 3 form)))
-                           (fields (and is-record (nthcdr 4 form))))
-                      
-                      (when constructor
-						(cond ((listp constructor)
-                               (when (car constructor)
-								 (add-name pos (symbol-name (car constructor)))))
-                              ((symbolp constructor)
-                               (add-name pos (symbol-name constructor)))))
-                      
-                      (when (and predicate (symbolp predicate))
-						(add-name pos (symbol-name predicate)))
-                      
-                      (when fields
-						(dolist (field fields)
-                          (when (listp field)
-							(let ((getter (nth 1 field))
-                                  (setter (nth 2 field)))
-                              (when (and getter (symbolp getter))
-								(add-name pos (symbol-name getter)))
-                              (when (and setter (symbolp setter))
-								(add-name pos (symbol-name setter))))))))
-                  (error nil))))))
+            (when (top-level-p (match-beginning 0))
+              (save-excursion
+                (goto-char (match-beginning 0))
+                (let ((pos (point)))
+                  (condition-case nil
+                      (let* ((form (read (current-buffer)))
+                             (is-record (and (listp form) (eq (car form) 'define-record-type)))
+                             (constructor (and is-record (nth 2 form)))
+                             (predicate (and is-record (nth 3 form)))
+                             (fields (and is-record (nthcdr 4 form))))
 
-		(setq name-alist (sort name-alist (lambda (a b) (< (car a) (car b)))))
-		(setq names (mapcar #'cdr name-alist))
-		(setq names (delete-dups names))
+                        (when constructor
+                          (cond ((listp constructor)
+                                 (when (car constructor)
+                                   (add-name pos (symbol-name (car constructor)))))
+                                ((symbolp constructor)
+                                 (add-name pos (symbol-name constructor)))))
 
-		(if (not names)
-			(message "No definitions found to export.")
+                        (when (and predicate (symbolp predicate))
+                          (add-name pos (symbol-name predicate)))
+
+                        (when fields
+                          (dolist (field fields)
+                            (when (listp field)
+                              (let ((getter (nth 1 field))
+                                    (setter (nth 2 field)))
+                                (when (and getter (symbolp getter))
+                                  (add-name pos (symbol-name getter)))
+                                (when (and setter (symbolp setter))
+                                  (add-name pos (symbol-name setter))))))))
+                    (error nil)))))))
+
+        (setq name-alist (sort name-alist (lambda (a b) (< (car a) (car b)))))
+        (setq names (mapcar #'cdr name-alist))
+        (setq names (delete-dups names))
+
+        (if (not names)
+            (message "No definitions found to export.")
           (save-excursion
-			(goto-char (point-min))
-			(if (search-forward "#:export" nil t)
-				(progn
+            (goto-char (point-min))
+            (if (search-forward "#:export" nil t)
+                (progn
                   (skip-chars-forward " \t\n")
                   (if (looking-at "(")
                       (let* ((export-list-start (point))
-							 (export-list-end (save-excursion (forward-list 1) (point)))
-							 (names-to-add nil))
+                             (export-list-end (save-excursion (forward-list 1) (point)))
+                             (names-to-add nil))
 
-						(dolist (name names)
+                        (dolist (name names)
                           (save-excursion
-							(goto-char export-list-start)
-							(let ((sym-regex (concat "\\_<" (regexp-quote name) "\\_>")))
+                            (goto-char export-list-start)
+                            (let ((sym-regex (concat "\\_<" (regexp-quote name) "\\_>")))
                               (unless (re-search-forward sym-regex export-list-end t)
-								(push name names-to-add)))))
-						
-						(setq names-to-add (nreverse names-to-add))
+                                (push name names-to-add)))))
 
-						(if (not names-to-add)
-							(message "All matching definitions are already exported.")
+                        (setq names-to-add (nreverse names-to-add))
+
+                        (if (not names-to-add)
+                            (message "All matching definitions are already exported.")
                           (goto-char export-list-end)
                           (backward-char 1)
                           (dolist (name names-to-add)
-							(newline-and-indent)
-							(insert name))
-                          
+                            (newline-and-indent)
+                            (insert name))
+
                           (message "Successfully exported: %s" (mapconcat #'identity names-to-add ", "))))
-					(message "Expected a list '(' after #:export.")))
+                    (message "Expected a list '(' after #:export.")))
               (message "Could not find an #:export section in this file."))))))))
 
 (provide 'oz-code)
