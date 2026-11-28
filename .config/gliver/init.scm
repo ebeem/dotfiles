@@ -6,6 +6,7 @@
 
 (use-modules (gliver core)
              (gliver contrib commands)
+             (gliver contrib debug repl-server)
 			 (gliver contrib layout manual)
 			 (gliver contrib keybindings gliver)
 			 (gliver contrib ui wallpaper wallpaper-basic)
@@ -15,24 +16,24 @@
 			 ;; optional deps
 			 (gliver contrib ui overlay which-key)
              (gliver contrib ui gleui)
-             (gliver contrib ui statusbar)
 			 (gliver contrib workspaces workspace-group)
 			 (srfi srfi-1)
 			 (srfi srfi-2))
 
 (set! *terminal* "foot")
-(set! *theme-font* "Iosevka Nerd Font Bold")
+(set! *theme-font* "Iosevka Bold, Iosevka")
 (set! *wallpaper* "~/.wallpapers/fixed/flat-16.png")
 (set! *wallpaper-mode* 'fill)
 (set! *keyboard-layouts* '("us" "ara"))
 (set! *workspace-grid-rows* 3)
+(set! *log-river-calls* #f)
+(set! *log-sequences* #f)
 (wallpaper-enable!)
 
 ;; set log-level to 'debug (can also be 'info, 'warning, 'error)
 (log-level-set! 'debug)
 (log-info "Loading init.scm configuration")
-(spawn "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
-       '("polkit-gnome-authentication-agent-1"))
+(repl-start!)
 
 ;; install gliver default keybindings (you can try out sway, stumpwm, etc)
 (keybindings-clear!)
@@ -46,6 +47,7 @@
 (gleui-install-all!)
 ;; enable which-key module for keybindings discovery
 (which-key-enable!)
+(container-tab-indicator-enable!)
 
 ;; for each output, create 9 workspaces. it's a good idea to
 ;; set proper workspace names so you can refer to them easily later
@@ -72,67 +74,57 @@
 	 (workspace-remove! (car (output-workspaces output))))
    (manager-outputs *manager*)))
 
-(container-tab-indicator-enable!)
-
 ;; group workspaces by index
 (workspace-group-enable!)
 
-;; enable statusbar and select proper output after output creation
-(define (on-output-created output)
-  "Invoked when an <output> record is created.
-Parameters: (OUTPUT)
-  - OUTPUT: <output> record."
-  (unless *statusbar-enabled*
-	(statusbar-enable!)
-	(let* ((outputs (manager-outputs *manager*))
-		   (outputs-count (length outputs))
-		   (primary-output (list-ref outputs
-									 (quotient (- outputs-count 1) 2))))
-	  (when primary-output
-		;; custom modules
-		(define custom-icons
-		  '(("browser"       . "")   ; nf-md-firefox_browser
-			("development"   . "")   ; nf-fa-code
-			("databases"     . "")   ; nf-md-database
-			("communication" . "")   ; nf-md-message_text
-			("gaming"        . "")   ; nf-md-controller
-			("mail"          . "")   ; nf-md-email
-			("media"         . "")))  ; nf-md-play_circle
+(statusbar-enable!)
+(let* ((outputs (manager-outputs *manager*))
+	   (outputs-count (length outputs))
+	   (primary-output (list-ref outputs
+								 (quotient (- outputs-count 1) 2))))
+  (when primary-output
+	;; custom modules
+	(define custom-icons
+	  '(("browser"       . "")   ; nf-md-firefox_browser
+		("development"   . "")   ; nf-fa-code
+		("databases"     . "")   ; nf-md-database
+		("communication" . "")   ; nf-md-message_text
+		("gaming"        . "")   ; nf-md-controller
+		("mail"          . "")   ; nf-md-email
+		("media"         . "")))  ; nf-md-play_circle
 
-		(define (get-all-workspace-names)
-		  "Collect unique workspace names across all manager outputs."
-		  (delete-duplicates
-		   (append-map (lambda (output)
-						 (map workspace-name (output-workspaces output)))
-					   (manager-outputs *manager*))))
+	(define (get-all-workspace-names)
+	  "Collect unique workspace names across all manager outputs."
+	  (delete-duplicates
+	   (append-map (lambda (output)
+					 (map workspace-name (output-workspaces output)))
+				   (manager-outputs *manager*))))
 
-		(define (make-workspace-custom-labels custom-icons)
-		  "Generate (ws-name . \"icon ws-name\") alist for all current workspaces."
-		  (map (lambda (ws)
-				 (let* ((key  (if (> (string-length ws) 3) (substring ws 3) ws))
-						(icon (assoc-ref custom-icons key)))
-				   (cons ws (if icon (string-append icon " " ws) ws))))
-			   (get-all-workspace-names)))
+	(define (make-workspace-custom-labels custom-icons)
+	  "Generate (ws-name . \"icon ws-name\") alist for all current workspaces."
+	  (map (lambda (ws)
+			 (let* ((key  (if (> (string-length ws) 3) (substring ws 3) ws))
+					(icon (assoc-ref custom-icons key)))
+			   (cons ws (if icon (string-append icon " " ws) ws))))
+		   (get-all-workspace-names)))
 
-		(define mworkspaces
-		  (make-module-workspaces
-		   #:active-fg *statusbar-fg-color*
-		   #:custom-labels (make-workspace-custom-labels custom-icons)
-		   #:active-only? #t))
+	(define mworkspaces
+	  (make-module-workspaces
+	   #:active-fg *statusbar-fg-color*
+	   #:custom-labels (make-workspace-custom-labels custom-icons)
+	   #:active-only? #t))
 
-		(define bar-primary
-		  (make-statusbar
-		   #:position 'top
-		   #:height 32
-		   #:margin-top 0
-		   #:margin-left 0
-		   #:margin-right 0
-		   #:border-radius 0
-		   #:modules-left (list mworkspaces 'mpd)
-		   #:modules-center (list 'date 'weather)
-		   #:modules-right (list 'net-speed 'cpu-temp 'cpu 'ram 'volume 'keyboard 'battery)
-		   #:output primary-output))
+	(define bar-primary
+	  (make-statusbar
+	   #:position 'top
+	   #:height 32
+	   #:margin-top 0
+	   #:margin-left 0
+	   #:margin-right 0
+	   #:border-radius 0
+	   #:modules-left (list mworkspaces 'mpd)
+	   #:modules-center (list 'date 'weather)
+	   #:modules-right (list 'net-speed 'cpu-temp 'cpu 'ram 'volume 'keyboard 'battery)
+	   #:output primary-output))
 
-		(log-info "setting statusbar")))))
-(gliver-hook-add! *output-created-hook* 'on-output-created 0)
-
+	(log-info "setting statusbar")))
