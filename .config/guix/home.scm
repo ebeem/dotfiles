@@ -11,6 +11,7 @@
              (ebeem packages dotnet)
              (ebeem packages game-development)
              (ebeem packages gnome-xyz)
+             (ebeem packages window-management)
              (nongnu packages messaging)
              (nongnu packages mozilla)
              (nongnu packages hugo)
@@ -18,21 +19,21 @@
              (nongnu packages game-client)
              (nonguix multiarch-container))
 
-(use-package-modules admin linux aspell bittorrent fonts ftp mail video image debug
+(use-package-modules admin linux aspell bittorrent fonts ftp mail video image debug compression
                      gnuzilla kodi pulseaudio audio music graphics shells guile-xyz databases
                      shellutils terminals rust-apps emacs inkscape gimp photo gnucash image-viewers
                      disk sqlite gdb mpd libreoffice chromium package-management hardware guile
-                     kde-multimedia vim autotools finance ssh ncurses networking freedesktop
+                     kde-multimedia vim autotools finance ssh ncurses networking freedesktop gtk
                      task-management gnome librewolf lua node php xfce engineering maths gnome-xyz
-                     tor vpn wm xdisorg password-utils web-browsers golang wget cinnamon zig window-management
-                     game-development python jupyter python-xyz machine-learning kde-graphics
-                     java virtualization containers emulators wine glib base version-control)
+                     tor vpn wm xdisorg password-utils web-browsers golang wget cinnamon zig zig-xyz
+                     window-management game-development python jupyter python-xyz machine-learning kde-graphics
+                     java virtualization containers emulators wine glib base version-control gcc elf pkg-config)
 
 (define %packages-utils
   (list alsa-utils aspell aspell-dict-en aspell-dict-ar ispell bluez
         findutils gparted brightnessctl ripgrep grep hostapd
         btop inotify-tools openssh sed ncurses stow wget rtorrent
-        dbus password-store fd nix
+        dbus password-store fd nix zip unzip patchelf
 		;; TODO bandwhich (custom package), fastfetch (too many deps), tlp
 		))
 
@@ -77,8 +78,8 @@
   (list bibata-cursor-theme colloid-catppuccin-purple-gtk-theme
         colloid-catppuccin-purple-icon-theme fuzzel
         sway swaybg swayidle swayimg swaynotificationcenter guile-swayer
-        wofi waybar xdg-utils mako flameshot
-		;;TODO: river
+        wofi waybar xdg-utils mako flameshot sway river gliver xdg-desktop-portal xdg-desktop-portal-wlr
+	pipewire wireplumber
 	))
 
 (define %packages-game-development
